@@ -2,6 +2,7 @@ import express from "express";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { ERROR } from "../errors/errors.js";
+import { createChirp } from "../db/queries/chirps.js";
 import { createUser } from "../db/queries/users.js";
 
 export const apiRouter = express.Router();
@@ -24,9 +25,10 @@ const bodySchema = z.object({
         .map((word) => (profaneWords.has(word.toLowerCase()) ? "****" : word))
         .join(" "),
     ),
+  userId: z.uuid(),
 });
 
-apiRouter.post("/validate_chirp", (req: Request, res: Response) => {
+apiRouter.post("/chirps", async (req: Request, res: Response) => {
   const result = bodySchema.safeParse(req.body);
   if (!result.success) {
     const issue = result.error.issues[0];
@@ -35,9 +37,13 @@ apiRouter.post("/validate_chirp", (req: Request, res: Response) => {
     }
     return res.status(500).json({ error: issue.message });
   }
-  return res.status(200).json({
-    cleanedBody: result.data.body,
+
+  const chirp = await createChirp({
+    body: result.data.body,
+    userId: result.data.userId,
   });
+
+  return res.status(201).json(chirp);
 });
 
 const insertUserSchema = z.object({
@@ -49,6 +55,8 @@ apiRouter.post("/users", async (req: Request, res: Response) => {
   if (!result.success) {
     return res.status(400).json({ error: result.error.message });
   }
+
   const user = await createUser({ email: result.data.email });
+
   res.status(201).json(user);
 });
