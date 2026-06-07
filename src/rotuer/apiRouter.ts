@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ERROR } from "../errors/errors.js";
 import { createChirp, getChirps, getChirpById } from "../db/queries/chirps.js";
 import { createUser } from "../db/queries/users.js";
-import { parseRequest, safeParseRequest } from "../validation/parseRequest.js";
+import { zValidator } from "../middleware/parseRequest.js";
 
 export const apiRouter = express.Router();
 
@@ -24,16 +24,20 @@ const chirpByIdRequestSchema = z.object({
   }),
 });
 
-apiRouter.get("/chirps/:chirpId", async (req: Request, res: Response) => {
-  const { params } = parseRequest(chirpByIdRequestSchema, req);
+apiRouter.get(
+  "/chirps/:chirpId",
+  zValidator(chirpByIdRequestSchema),
+  async (_req, res) => {
+    const { params } = res.locals.input;
 
-  const chirp = await getChirpById(params.chirpId);
-  if (!chirp) {
-    throw new ERROR.NotFoundError("Chirp not found");
-  }
+    const chirp = await getChirpById(params.chirpId);
+    if (!chirp) {
+      throw new ERROR.NotFoundError("Chirp not found");
+    }
 
-  res.status(200).json(chirp);
-});
+    res.status(200).json(chirp);
+  },
+);
 
 const profaneWords = new Set(["kerfuffle", "sharbert", "fornax"]);
 
@@ -53,27 +57,32 @@ const createChirpRequestSchema = z.object({
   }),
 });
 
-apiRouter.post("/chirps", async (req: Request, res: Response) => {
-  const result = safeParseRequest(createChirpRequestSchema, req);
-  if (!result.success) {
-    const issue = result.error.issues[0];
+apiRouter.post(
+  "/chirps",
+  zValidator(createChirpRequestSchema, (error, _req, res, next) => {
+    const issue = error.issues[0];
     if (
       issue?.path[0] === "body" &&
       issue?.path[1] === "body" &&
       issue?.code === "too_big"
     ) {
-      throw new ERROR.BadRequestError("Chirp is too long. Max length is 140");
+      return next(
+        new ERROR.BadRequestError("Chirp is too long. Max length is 140"),
+      );
     }
     return res.status(500).json({ error: issue?.message });
-  }
+  }),
+  async (_req, res) => {
+    const { body } = res.locals.input;
 
-  const chirp = await createChirp({
-    body: result.data.body.body,
-    userId: result.data.body.userId,
-  });
+    const chirp = await createChirp({
+      body: body.body,
+      userId: body.userId,
+    });
 
-  return res.status(201).json(chirp);
-});
+    return res.status(201).json(chirp);
+  },
+);
 
 const insertUserRequestSchema = z.object({
   body: z.object({
@@ -81,10 +90,14 @@ const insertUserRequestSchema = z.object({
   }),
 });
 
-apiRouter.post("/users", async (req: Request, res: Response) => {
-  const { body } = parseRequest(insertUserRequestSchema, req);
+apiRouter.post(
+  "/users",
+  zValidator(insertUserRequestSchema),
+  async (_req, res) => {
+    const { body } = res.locals.input;
 
-  const user = await createUser({ email: body.email });
+    const user = await createUser({ email: body.email });
 
-  res.status(201).json(user);
-});
+    res.status(201).json(user);
+  },
+);
