@@ -36,12 +36,26 @@ import {
   userCredentialsSchema,
   userUpgradedWebhookSchema,
 } from "./userSchemas.js";
+import z from "zod";
 
 export const apiRouter = new Hono<{ Variables: AuthVariables }>();
 
 apiRouter.get("/healthz", (c) => c.text("OK"));
 
-apiRouter.get("/chirps", async (c) => c.json(await getChirps()));
+apiRouter.get(
+  "/chirps",
+  zValidator(
+    "query",
+    z.object({
+      authorId: z.string().optional(),
+      sort: z.enum(["asc", "desc"]).optional(),
+    }),
+  ),
+  async (c) => {
+    const { authorId, sort } = c.req.valid("query");
+    return c.json(await getChirps({ authorId, sort }));
+  },
+);
 
 apiRouter.get(
   "/chirps/:chirpId",

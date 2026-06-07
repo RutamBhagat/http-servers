@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { db } from "../index.js";
 import { chirps } from "../schema.js";
 import type { NewChirp } from "../schema.js";
@@ -14,11 +14,18 @@ export async function createChirp(chirp: NewChirp) {
   return result;
 }
 
-export async function getChirps() {
+export async function getChirps({
+  authorId,
+  sort,
+}: {
+  authorId?: string;
+  sort?: "asc" | "desc";
+}) {
   const allChirps = await db
     .select()
     .from(chirps)
-    .orderBy(asc(chirps.createdAt));
+    .where(authorId ? eq(chirps.userId, authorId) : undefined)
+    .orderBy(sort === "desc" ? desc(chirps.createdAt) : asc(chirps.createdAt));
   return allChirps;
 }
 
