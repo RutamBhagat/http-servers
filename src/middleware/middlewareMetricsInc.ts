@@ -1,11 +1,7 @@
-import type { Request, Response, NextFunction } from "express";
+import { createMiddleware } from "hono/factory";
 import { config } from "../config.js";
 
-export function middlewareMetricsInc(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) {
+export const middlewareMetricsInc = createMiddleware(async (_c, next) => {
   config.api.fileserverHits++;
-  next();
-}
+  await next();
+});

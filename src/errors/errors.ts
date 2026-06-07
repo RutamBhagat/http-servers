@@ -1,48 +1,47 @@
-class BadRequestError extends Error {
-  readonly code = 400;
+export type ErrorStatus = 400 | 401 | 402 | 403 | 404 | 500;
 
-  constructor(message: string) {
+export class AppError extends Error {
+  constructor(
+    readonly code: ErrorStatus,
+    message: string,
+  ) {
     super(message);
   }
 }
 
-class UnauthorizedError extends Error {
-  readonly code = 401;
-
+class BadRequestError extends AppError {
   constructor(message: string) {
-    super(message);
+    super(400, message);
   }
 }
 
-class PaymentRequiredError extends Error {
-  readonly code = 402;
-
+class UnauthorizedError extends AppError {
   constructor(message: string) {
-    super(message);
+    super(401, message);
   }
 }
 
-class ForbiddenError extends Error {
-  readonly code = 403;
-
+class PaymentRequiredError extends AppError {
   constructor(message: string) {
-    super(message);
+    super(402, message);
   }
 }
 
-class NotFoundError extends Error {
-  readonly code = 404;
-
+class ForbiddenError extends AppError {
   constructor(message: string) {
-    super(message);
+    super(403, message);
   }
 }
 
-class InternalServerError extends Error {
-  readonly code = 500;
+class NotFoundError extends AppError {
+  constructor(message: string) {
+    super(404, message);
+  }
+}
 
+class InternalServerError extends AppError {
   constructor() {
-    super("Something went wrong on our end");
+    super(500, "Something went wrong on our end");
   }
 }
 

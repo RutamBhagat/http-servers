@@ -1,24 +1,21 @@
-import type { RequestHandler } from "express";
+import { createMiddleware } from "hono/factory";
 import { getBearerToken, validateJWT } from "../auth.js";
 import { env } from "../env.js";
-import { ERROR } from "../errors/errors.js";
 
 export type AuthContext = {
   userId: string;
 };
 
-export const authMiddleware: RequestHandler = (req, res, next) => {
-  const token = getBearerToken(req);
-  res.locals.auth = {
-    userId: validateJWT({ tokenString: token, secret: env.JWT_SECRET }),
-  };
-  next();
+export type AuthVariables = {
+  auth: AuthContext;
 };
 
-export function requireAuthLocals(locals: Express.Locals): AuthContext {
-  if (!locals.auth) {
-    throw new ERROR.InternalServerError();
-  }
-
-  return locals.auth;
-}
+export const authMiddleware = createMiddleware<{
+  Variables: AuthVariables;
+}>(async (c, next) => {
+  const token = getBearerToken(c.req.header("authorization"));
+  c.set("auth", {
+    userId: validateJWT({ tokenString: token, secret: env.JWT_SECRET }),
+  });
+  await next();
+});
