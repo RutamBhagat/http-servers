@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import type { JwtPayload } from "jsonwebtoken";
 import { z } from "zod";
 import { ERROR } from "./errors/errors.js";
+import { zValidator } from "@hono/zod-validator";
 
 export function hashPassword(password: string): Promise<string> {
   return hash(password);
@@ -55,13 +56,4 @@ export function validateJWT({
   } catch {
     throw new ERROR.UnauthorizedError("invalid token");
   }
-}
-
-export const bearerTokenSchema = z
-  .string()
-  .regex(/^Bearer \S+$/)
-  .transform((header) => header.slice("Bearer ".length));
-
-export function makeRefreshToken(): string {
-  return randomBytes(32).toString("hex");
 }

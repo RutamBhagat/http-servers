@@ -1,13 +1,13 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
 import ms from "ms";
+import { checkPasswordHash, hashPassword, makeJWT } from "../auth.js";
 import {
-  checkPasswordHash,
-  hashPassword,
-  makeJWT,
-  makeRefreshToken,
-} from "../auth.js";
-import { createChirp, getChirpById, getChirps } from "../db/queries/chirps.js";
+  createChirp,
+  deleteChirpById,
+  getChirpById,
+  getChirps,
+} from "../db/queries/chirps.js";
 import {
   createUser,
   findUser,
@@ -15,21 +15,21 @@ import {
   saveRefreshToken,
   userResponseSchema,
   revokeRefreshToken,
+  updateUser,
 } from "../db/queries/users.js";
 import { env } from "../env.js";
 import { ERROR } from "../errors/errors.js";
 import {
   authMiddleware,
+  authorizationHeaderValidator,
+  makeRefreshToken,
   type AuthVariables,
 } from "../middleware/authMiddleware.js";
 import {
   chirpByIdParamsSchema,
   createChirpBodySchema,
 } from "./chirpSchemas.js";
-import {
-  authorizationHeaderValidator,
-  userCredentialsSchema,
-} from "./userSchemas.js";
+import { userCredentialsSchema } from "./userSchemas.js";
 
 export const apiRouter = new Hono<{ Variables: AuthVariables }>();
 
@@ -49,6 +49,23 @@ apiRouter.get(
     }
 
     return c.json(chirp);
+  },
+);
+
+apiRouter.delete(
+  "/chirps/:chirpId",
+  zValidator("param", chirpByIdParamsSchema),
+  authMiddleware,
+  async (c) => {
+    const { chirpId } = c.req.valid("param");
+    const { userId } = c.get("auth");
+
+    await deleteChirpById({
+      id: chirpId,
+      userId,
+    });
+
+    return c.body(null, 204);
   },
 );
 
@@ -80,6 +97,21 @@ apiRouter.post(
     });
 
     return c.json(user, 201);
+  },
+);
+
+apiRouter.put(
+  "/users",
+  authMiddleware,
+  zValidator("json", userCredentialsSchema),
+  async (c) => {
+    const { userId } = c.get("auth");
+    const { email, password } = c.req.valid("json");
+    const user = await updateUser(userId, {
+      email,
+      hashedPassword: await hashPassword(password),
+    });
+    return c.json(user, 200);
   },
 );
 

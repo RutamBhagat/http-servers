@@ -1,9 +1,12 @@
 import { createMiddleware } from "hono/factory";
-import { bearerTokenSchema, validateJWT } from "../auth.js";
+import { validateJWT } from "../auth.js";
 import { env } from "../env.js";
 import { ERROR } from "../errors/errors.js";
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import { zValidator } from "@hono/zod-validator";
 
-export type AuthContext = {
+type AuthContext = {
   userId: string;
 };
 
@@ -26,3 +29,26 @@ export const authMiddleware = createMiddleware<{
 
   await next();
 });
+
+const bearerTokenSchema = z
+  .string()
+  .regex(/^Bearer \S+$/)
+  .transform((header) => header.slice("Bearer ".length));
+
+const authorizationHeaderSchema = z.object({
+  authorization: bearerTokenSchema,
+});
+
+export const authorizationHeaderValidator = zValidator(
+  "header",
+  authorizationHeaderSchema,
+  (result) => {
+    if (!result.success) {
+      throw new ERROR.UnauthorizedError("missing authorization header");
+    }
+  },
+);
+
+export function makeRefreshToken(): string {
+  return randomBytes(32).toString("hex");
+}

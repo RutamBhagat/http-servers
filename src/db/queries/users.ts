@@ -100,3 +100,15 @@ export async function revokeRefreshToken(token: string) {
 
   return result;
 }
+
+export async function updateUser(userId: string, updates: Partial<User>) {
+  const [result] = await db
+    .update(users)
+    .set(updates)
+    .where(eq(users.id, userId))
+    .returning();
+
+  if (!result) throw new Error("Failed to update user");
+
+  return userResponseSchema.parse(result);
+}
