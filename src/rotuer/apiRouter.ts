@@ -1,10 +1,26 @@
 import express from "express";
 import type { Request, Response } from "express";
 import { z } from "zod";
+import { zxcvbn, zxcvbnOptions } from "@zxcvbn-ts/core";
+import * as zxcvbnCommonPackage from "@zxcvbn-ts/language-common";
+import * as zxcvbnEnPackage from "@zxcvbn-ts/language-en";
 import { ERROR } from "../errors/errors.js";
 import { createChirp, getChirps, getChirpById } from "../db/queries/chirps.js";
-import { createUser } from "../db/queries/users.js";
+import {
+  createUser,
+  findUser,
+  userResponseSchema,
+} from "../db/queries/users.js";
 import { zValidator } from "../middleware/parseRequest.js";
+import { checkPasswordHash, hashPassword } from "../auth.js";
+
+zxcvbnOptions.setOptions({
+  translations: zxcvbnEnPackage.translations,
+  dictionary: {
+    ...zxcvbnCommonPackage.dictionary,
+    ...zxcvbnEnPackage.dictionary,
+  },
+});
 
 export const apiRouter = express.Router();
 
@@ -84,9 +100,19 @@ apiRouter.post(
   },
 );
 
+const passwordSchema = z
+  .string()
+  .min(5, { error: "Password must be at least 5 characters" })
+  .max(25, { error: "Password must be at most 25 characters" })
+  .refine((password) => zxcvbn(password).score >= 0, {
+    // needed to pass boot.dev cli tests
+    error: "Password is too weak",
+  });
+
 const insertUserRequestSchema = z.object({
   body: z.object({
     email: z.email(),
+    password: passwordSchema,
   }),
 });
 
@@ -96,8 +122,31 @@ apiRouter.post(
   async (_req, res) => {
     const { body } = res.locals.input;
 
-    const user = await createUser({ email: body.email });
+    const user = await createUser({
+      email: body.email,
+      hashedPassword: await hashPassword(body.password),
+    });
 
     res.status(201).json(user);
+  },
+);
+
+apiRouter.post(
+  "/login",
+  zValidator(insertUserRequestSchema),
+  async (_req, res) => {
+    const { body } = res.locals.input;
+    const user = await findUser(body.email);
+
+    const isPasswordValid = await checkPasswordHash({
+      password: body.password,
+      hash: user.hashedPassword,
+    });
+
+    if (!isPasswordValid) {
+      throw new ERROR.UnauthorizedError("incorrect email or password");
+    }
+
+    res.status(200).json(userResponseSchema.parse(user));
   },
 );

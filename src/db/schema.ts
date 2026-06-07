@@ -4,6 +4,9 @@ import { pgTable, timestamp, uuid, varchar } from "drizzle-orm/pg-core";
 export const users = pgTable("users", {
   id: uuid().primaryKey().defaultRandom(),
   email: varchar({ length: 256 }).unique().notNull(),
+  hashedPassword: varchar("hashed_password", { length: 256 })
+    .notNull()
+    .default("unset"),
   createdAt: timestamp().notNull().defaultNow(),
   updatedAt: timestamp()
     .notNull()
@@ -16,6 +19,7 @@ export const usersRelations = relations(users, ({ many }) => ({
 }));
 
 export type NewUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
 
 export const chirps = pgTable("chirps", {
   id: uuid().primaryKey().defaultRandom(),
