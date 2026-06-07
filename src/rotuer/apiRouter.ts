@@ -12,7 +12,10 @@ import {
   userResponseSchema,
 } from "../db/queries/users.js";
 import { zValidator } from "../middleware/parseRequest.js";
-import { checkPasswordHash, hashPassword } from "../auth.js";
+import { authMiddleware } from "../middleware/authMiddleware.js";
+import type { AuthLocals } from "../middleware/authMiddleware.js";
+import { checkPasswordHash, hashPassword, makeJWT } from "../auth.js";
+import { env } from "../env.js";
 
 zxcvbnOptions.setOptions({
   translations: zxcvbnEnPackage.translations,
@@ -69,12 +72,12 @@ const createChirpRequestSchema = z.object({
           .map((word) => (profaneWords.has(word.toLowerCase()) ? "****" : word))
           .join(" "),
       ),
-    userId: z.uuid(),
   }),
 });
 
 apiRouter.post(
   "/chirps",
+  authMiddleware,
   zValidator(createChirpRequestSchema, (error, _req, res, next) => {
     const issue = error.issues[0];
     if (
@@ -91,9 +94,11 @@ apiRouter.post(
   async (_req, res) => {
     const { body } = res.locals.input;
 
+    const { userId } = res.locals as typeof res.locals & AuthLocals;
+
     const chirp = await createChirp({
       body: body.body,
-      userId: body.userId,
+      userId,
     });
 
     return res.status(201).json(chirp);
@@ -113,6 +118,12 @@ const insertUserRequestSchema = z.object({
   body: z.object({
     email: z.email(),
     password: passwordSchema,
+    expiresInSeconds: z
+      .number()
+      .int()
+      .positive()
+      .default(3600)
+      .transform((seconds) => Math.min(seconds, 3600)),
   }),
 });
 
@@ -147,6 +158,12 @@ apiRouter.post(
       throw new ERROR.UnauthorizedError("incorrect email or password");
     }
 
-    res.status(200).json(userResponseSchema.parse(user));
+    const token = makeJWT({
+      userID: user.id,
+      expiresIn: body.expiresInSeconds,
+      secret: env.JWT_SECRET,
+    });
+
+    res.status(200).json({ ...userResponseSchema.parse(user), token });
   },
 );

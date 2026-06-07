@@ -10,7 +10,7 @@ const requestInput = (req: Request) => ({
   query: req.query,
 });
 
-type ValidatedLocals<T extends z.ZodType> = {
+export type ValidatedLocals<T extends z.ZodType> = {
   input: z.infer<T>;
 };
 

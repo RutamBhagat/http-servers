@@ -1,6 +1,7 @@
 import { hash, verify } from "argon2";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "jsonwebtoken";
+import type { Request } from "express";
 import { ERROR } from "./errors/errors.js";
 
 export function hashPassword(password: string): Promise<string> {
@@ -53,4 +54,12 @@ export function validateJWT({
   } catch {
     throw new ERROR.UnauthorizedError("invalid token");
   }
+}
+
+export function getBearerToken(req: Request): string {
+  const [scheme, token] = req.get("authorization")?.split(" ") ?? [];
+  if (scheme !== "Bearer" || !token) {
+    throw new ERROR.UnauthorizedError("missing authorization header");
+  }
+  return token;
 }
