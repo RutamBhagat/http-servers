@@ -1,6 +1,8 @@
 import { hash, verify } from "argon2";
+import { randomBytes } from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "jsonwebtoken";
+import { z } from "zod";
 import { ERROR } from "./errors/errors.js";
 
 export function hashPassword(password: string): Promise<string> {
@@ -55,10 +57,11 @@ export function validateJWT({
   }
 }
 
-export function getBearerToken(authorizationHeader: string | undefined): string {
-  const [scheme, token] = authorizationHeader?.split(" ") ?? [];
-  if (scheme !== "Bearer" || !token) {
-    throw new ERROR.UnauthorizedError("missing authorization header");
-  }
-  return token;
+export const bearerTokenSchema = z
+  .string()
+  .regex(/^Bearer \S+$/)
+  .transform((header) => header.slice("Bearer ".length));
+
+export function makeRefreshToken(): string {
+  return randomBytes(32).toString("hex");
 }

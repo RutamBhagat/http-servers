@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { getBearerToken } from "../auth.js";
+import { bearerTokenSchema } from "../auth.js";
 import { config } from "../config.js";
 import { middlewareMetricsInc } from "./middlewareMetricsInc.js";
 
@@ -23,10 +23,10 @@ describe("Hono middleware", () => {
 
 describe("bearer token parsing", () => {
   it("extracts a bearer token from the authorization header value", () => {
-    expect(getBearerToken("Bearer token-123")).toBe("token-123");
+    expect(bearerTokenSchema.parse("Bearer token-123")).toBe("token-123");
   });
 
   it("rejects missing bearer tokens", () => {
-    expect(() => getBearerToken(undefined)).toThrow("missing authorization header");
+    expect(() => bearerTokenSchema.parse(undefined)).toThrow();
   });
 });

@@ -1,16 +1,35 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
-import { checkPasswordHash, hashPassword, makeJWT } from "../auth.js";
+import ms from "ms";
+import {
+  checkPasswordHash,
+  hashPassword,
+  makeJWT,
+  makeRefreshToken,
+} from "../auth.js";
 import { createChirp, getChirpById, getChirps } from "../db/queries/chirps.js";
-import { createUser, findUser, userResponseSchema } from "../db/queries/users.js";
+import {
+  createUser,
+  findUser,
+  findValidRefreshToken,
+  saveRefreshToken,
+  userResponseSchema,
+  revokeRefreshToken,
+} from "../db/queries/users.js";
 import { env } from "../env.js";
 import { ERROR } from "../errors/errors.js";
-import { authMiddleware, type AuthVariables } from "../middleware/authMiddleware.js";
+import {
+  authMiddleware,
+  type AuthVariables,
+} from "../middleware/authMiddleware.js";
 import {
   chirpByIdParamsSchema,
   createChirpBodySchema,
 } from "./chirpSchemas.js";
-import { userCredentialsSchema } from "./userSchemas.js";
+import {
+  authorizationHeaderValidator,
+  userCredentialsSchema,
+} from "./userSchemas.js";
 
 export const apiRouter = new Hono<{ Variables: AuthVariables }>();
 
@@ -50,33 +69,73 @@ apiRouter.post(
   },
 );
 
-apiRouter.post("/users", zValidator("json", userCredentialsSchema), async (c) => {
-  const { email, password } = c.req.valid("json");
-  const user = await createUser({
-    email,
-    hashedPassword: await hashPassword(password),
-  });
+apiRouter.post(
+  "/users",
+  zValidator("json", userCredentialsSchema),
+  async (c) => {
+    const { email, password } = c.req.valid("json");
+    const user = await createUser({
+      email,
+      hashedPassword: await hashPassword(password),
+    });
 
-  return c.json(user, 201);
+    return c.json(user, 201);
+  },
+);
+
+apiRouter.post(
+  "/login",
+  zValidator("json", userCredentialsSchema),
+  async (c) => {
+    const { email, password } = c.req.valid("json");
+    const user = await findUser(email);
+    const isPasswordValid = await checkPasswordHash({
+      password,
+      hash: user.hashedPassword,
+    });
+
+    if (!isPasswordValid) {
+      throw new ERROR.UnauthorizedError("incorrect email or password");
+    }
+
+    const token = makeJWT({
+      userID: user.id,
+      expiresIn: ms("1 hour") / 1000,
+      secret: env.JWT_SECRET,
+    });
+
+    const refreshTokenData = await saveRefreshToken({
+      token: makeRefreshToken(),
+      expiresAt: new Date(Date.now() + ms("60 days")),
+      userId: user.id,
+    });
+
+    return c.json({
+      ...userResponseSchema.parse(user),
+      token,
+      refreshToken: refreshTokenData.token,
+    });
+  },
+);
+
+apiRouter.post("/refresh", authorizationHeaderValidator, async (c) => {
+  const refreshToken = await findValidRefreshToken(
+    c.req.valid("header").authorization,
+  );
+
+  return c.json(
+    {
+      token: makeJWT({
+        userID: refreshToken.userId,
+        expiresIn: ms("1 hour") / 1000,
+        secret: env.JWT_SECRET,
+      }),
+    },
+    200,
+  );
 });
 
-apiRouter.post("/login", zValidator("json", userCredentialsSchema), async (c) => {
-  const { email, password, expiresInSeconds } = c.req.valid("json");
-  const user = await findUser(email);
-  const isPasswordValid = await checkPasswordHash({
-    password,
-    hash: user.hashedPassword,
-  });
-
-  if (!isPasswordValid) {
-    throw new ERROR.UnauthorizedError("incorrect email or password");
-  }
-
-  const token = makeJWT({
-    userID: user.id,
-    expiresIn: expiresInSeconds,
-    secret: env.JWT_SECRET,
-  });
-
-  return c.json({ ...userResponseSchema.parse(user), token });
+apiRouter.post("/revoke", authorizationHeaderValidator, async (c) => {
+  await revokeRefreshToken(c.req.valid("header").authorization);
+  return c.body(null, 204);
 });

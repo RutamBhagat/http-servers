@@ -1,7 +1,10 @@
+import { zValidator } from "@hono/zod-validator";
 import { zxcvbn, zxcvbnOptions } from "@zxcvbn-ts/core";
 import * as zxcvbnCommonPackage from "@zxcvbn-ts/language-common";
 import * as zxcvbnEnPackage from "@zxcvbn-ts/language-en";
 import { z } from "zod";
+import { bearerTokenSchema } from "../auth.js";
+import { ERROR } from "../errors/errors.js";
 
 zxcvbnOptions.setOptions({
   translations: zxcvbnEnPackage.translations,
@@ -23,12 +26,18 @@ const passwordSchema = z
 export const userCredentialsSchema = z.object({
   email: z.email(),
   password: passwordSchema,
-  expiresInSeconds: z
-    .number()
-    .int()
-    .positive()
-    .default(3600)
-    .transform((seconds) => Math.min(seconds, 3600)),
 });
 
-export type UserCredentials = z.infer<typeof userCredentialsSchema>;
+const authorizationHeaderSchema = z.object({
+  authorization: bearerTokenSchema,
+});
+
+export const authorizationHeaderValidator = zValidator(
+  "header",
+  authorizationHeaderSchema,
+  (result) => {
+    if (!result.success) {
+      throw new ERROR.UnauthorizedError("missing authorization header");
+    }
+  },
+);

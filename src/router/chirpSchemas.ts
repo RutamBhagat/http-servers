@@ -18,5 +18,3 @@ export const createChirpBodySchema = z.object({
         .join(" "),
     ),
 });
-
-export type CreateChirpBody = z.infer<typeof createChirpBodySchema>;
