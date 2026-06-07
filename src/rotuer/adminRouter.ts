@@ -10,14 +10,14 @@ adminRouter.get("/metrics", (_req: Request, res: Response) => {
     <html>
     <body>
         <h1>Welcome, Chirpy Admin</h1>
-        <p>Chirpy has been visited ${config.fileserverHits} times!</p>
+        <p>Chirpy has been visited ${config.api.fileserverHits} times!</p>
     </body>
     </html>
   `);
 });
 
 adminRouter.post("/reset", (_req: Request, res: Response) => {
-  config.fileserverHits = 0;
+  config.api.fileserverHits = 0;
   res.setHeader("Content-Type", "text/plain");
-  res.status(200).send(`Hits: ${config.fileserverHits}`);
+  res.status(200).send(`Hits: ${config.api.fileserverHits}`);
 });
