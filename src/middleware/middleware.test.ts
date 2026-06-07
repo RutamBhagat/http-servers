@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { bearerTokenSchema } from "../auth.js";
+import { bearerTokenSchema } from "./authMiddleware.js";
 import { config } from "../config.js";
 import { middlewareMetricsInc } from "./middlewareMetricsInc.js";
 

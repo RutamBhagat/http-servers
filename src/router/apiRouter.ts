@@ -16,6 +16,7 @@ import {
   userResponseSchema,
   revokeRefreshToken,
   updateUser,
+  upgradeToChirpyRed,
 } from "../db/queries/users.js";
 import { env } from "../env.js";
 import { ERROR } from "../errors/errors.js";
@@ -29,7 +30,11 @@ import {
   chirpByIdParamsSchema,
   createChirpBodySchema,
 } from "./chirpSchemas.js";
-import { userCredentialsSchema } from "./userSchemas.js";
+import {
+  polkaWebhookSchema,
+  userCredentialsSchema,
+  userUpgradedWebhookSchema,
+} from "./userSchemas.js";
 
 export const apiRouter = new Hono<{ Variables: AuthVariables }>();
 
@@ -171,3 +176,21 @@ apiRouter.post("/revoke", authorizationHeaderValidator, async (c) => {
   await revokeRefreshToken(c.req.valid("header").authorization);
   return c.body(null, 204);
 });
+
+apiRouter.post(
+  "/polka/webhooks",
+  zValidator("json", polkaWebhookSchema),
+  async (c) => {
+    const webhook = c.req.valid("json");
+
+    if (webhook.event !== "user.upgraded") {
+      return c.body(null, 204);
+    }
+
+    const upgradedWebhook = userUpgradedWebhookSchema.parse(webhook);
+
+    await upgradeToChirpyRed(upgradedWebhook.data.userId);
+
+    return c.body(null, 204);
+  },
+);

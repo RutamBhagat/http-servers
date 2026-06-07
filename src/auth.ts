@@ -1,10 +1,7 @@
 import { hash, verify } from "argon2";
-import { randomBytes } from "node:crypto";
 import jwt from "jsonwebtoken";
 import type { JwtPayload } from "jsonwebtoken";
-import { z } from "zod";
 import { ERROR } from "./errors/errors.js";
-import { zValidator } from "@hono/zod-validator";
 
 export function hashPassword(password: string): Promise<string> {
   return hash(password);

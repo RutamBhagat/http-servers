@@ -30,7 +30,7 @@ export const authMiddleware = createMiddleware<{
   await next();
 });
 
-const bearerTokenSchema = z
+export const bearerTokenSchema = z
   .string()
   .regex(/^Bearer \S+$/)
   .transform((header) => header.slice("Bearer ".length));

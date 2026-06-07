@@ -9,6 +9,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 export const userResponseSchema = z.object({
   id: z.uuid(),
   email: z.email(),
+  isChirpyRed: z.boolean(),
   createdAt: z.date(),
   updatedAt: z.date(),
 });
@@ -21,6 +22,7 @@ export async function createUser(user: NewUser) {
     .returning({
       id: users.id,
       email: users.email,
+      isChirpyRed: users.isChirpyRed,
       createdAt: users.createdAt,
       updatedAt: users.updatedAt,
     });
@@ -109,6 +111,20 @@ export async function updateUser(userId: string, updates: Partial<User>) {
     .returning();
 
   if (!result) throw new Error("Failed to update user");
+
+  return userResponseSchema.parse(result);
+}
+
+export async function upgradeToChirpyRed(userId: string) {
+  const [result] = await db
+    .update(users)
+    .set({
+      isChirpyRed: true,
+    })
+    .where(eq(users.id, userId))
+    .returning();
+
+  if (!result) throw new ERROR.NotFoundError("User not found");
 
   return userResponseSchema.parse(result);
 }

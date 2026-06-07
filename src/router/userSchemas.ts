@@ -24,3 +24,14 @@ export const userCredentialsSchema = z.object({
   email: z.email(),
   password: passwordSchema,
 });
+
+export const polkaWebhookSchema = z.looseObject({
+  event: z.string(),
+});
+
+export const userUpgradedWebhookSchema = z.object({
+  event: z.literal("user.upgraded"),
+  data: z.object({
+    userId: z.uuid(),
+  }),
+});
