@@ -12,8 +12,10 @@ import {
   userResponseSchema,
 } from "../db/queries/users.js";
 import { zValidator } from "../middleware/parseRequest.js";
-import { authMiddleware } from "../middleware/authMiddleware.js";
-import type { AuthLocals } from "../middleware/authMiddleware.js";
+import {
+  authMiddleware,
+  requireAuthLocals,
+} from "../middleware/authMiddleware.js";
 import { checkPasswordHash, hashPassword, makeJWT } from "../auth.js";
 import { env } from "../env.js";
 
@@ -94,7 +96,7 @@ apiRouter.post(
   async (_req, res) => {
     const { body } = res.locals.input;
 
-    const { userId } = res.locals as typeof res.locals & AuthLocals;
+    const { userId } = requireAuthLocals(res.locals);
 
     const chirp = await createChirp({
       body: body.body,
