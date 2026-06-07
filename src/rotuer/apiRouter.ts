@@ -2,8 +2,9 @@ import express from "express";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { ERROR } from "../errors/errors.js";
-import { createChirp } from "../db/queries/chirps.js";
+import { createChirp, getChirps, getChirpById } from "../db/queries/chirps.js";
 import { createUser } from "../db/queries/users.js";
+import { parseRequest, safeParseRequest } from "../validation/parseRequest.js";
 
 export const apiRouter = express.Router();
 
@@ -12,51 +13,78 @@ apiRouter.get("/healthz", (_req: Request, res: Response) => {
   res.status(200).send("OK");
 });
 
+apiRouter.get("/chirps", async (_req: Request, res: Response) => {
+  const chirps = await getChirps();
+  res.status(200).json(chirps);
+});
+
+const chirpByIdRequestSchema = z.object({
+  params: z.object({
+    chirpId: z.uuid(),
+  }),
+});
+
+apiRouter.get("/chirps/:chirpId", async (req: Request, res: Response) => {
+  const { params } = parseRequest(chirpByIdRequestSchema, req);
+
+  const chirp = await getChirpById(params.chirpId);
+  if (!chirp) {
+    throw new ERROR.NotFoundError("Chirp not found");
+  }
+
+  res.status(200).json(chirp);
+});
+
 const profaneWords = new Set(["kerfuffle", "sharbert", "fornax"]);
 
-const bodySchema = z.object({
-  body: z
-    .string({ error: "Something went wrong" })
-    .min(1, { error: "Something went wrong" })
-    .max(140, { error: "Chirp is too long" })
-    .transform((body) =>
-      body
-        .split(" ")
-        .map((word) => (profaneWords.has(word.toLowerCase()) ? "****" : word))
-        .join(" "),
-    ),
-  userId: z.uuid(),
+const createChirpRequestSchema = z.object({
+  body: z.object({
+    body: z
+      .string({ error: "Something went wrong" })
+      .min(1, { error: "Something went wrong" })
+      .max(140, { error: "Chirp is too long" })
+      .transform((body) =>
+        body
+          .split(" ")
+          .map((word) => (profaneWords.has(word.toLowerCase()) ? "****" : word))
+          .join(" "),
+      ),
+    userId: z.uuid(),
+  }),
 });
 
 apiRouter.post("/chirps", async (req: Request, res: Response) => {
-  const result = bodySchema.safeParse(req.body);
+  const result = safeParseRequest(createChirpRequestSchema, req);
   if (!result.success) {
     const issue = result.error.issues[0];
-    if (issue.path[0] === "body" && issue.code === "too_big") {
+    if (
+      issue?.path[0] === "body" &&
+      issue?.path[1] === "body" &&
+      issue?.code === "too_big"
+    ) {
       throw new ERROR.BadRequestError("Chirp is too long. Max length is 140");
     }
-    return res.status(500).json({ error: issue.message });
+    return res.status(500).json({ error: issue?.message });
   }
 
   const chirp = await createChirp({
-    body: result.data.body,
-    userId: result.data.userId,
+    body: result.data.body.body,
+    userId: result.data.body.userId,
   });
 
   return res.status(201).json(chirp);
 });
 
-const insertUserSchema = z.object({
-  email: z.email(),
+const insertUserRequestSchema = z.object({
+  body: z.object({
+    email: z.email(),
+  }),
 });
 
 apiRouter.post("/users", async (req: Request, res: Response) => {
-  const result = insertUserSchema.safeParse(req.body);
-  if (!result.success) {
-    return res.status(400).json({ error: result.error.message });
-  }
+  const { body } = parseRequest(insertUserRequestSchema, req);
 
-  const user = await createUser({ email: result.data.email });
+  const user = await createUser({ email: body.email });
 
   res.status(201).json(user);
 });

@@ -1,5 +1,4 @@
 import type { MigrationConfig } from "drizzle-orm/migrator";
-import { env } from "./env.js";
 
 type APIConfig = {
   fileserverHits: number;
