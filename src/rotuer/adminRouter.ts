@@ -1,6 +1,8 @@
 import express from "express";
 import type { Request, Response } from "express";
 import { config } from "../config.js";
+import { deleteUsers } from "../db/queries/users.js";
+import { env } from "../env.js";
 
 export const adminRouter = express.Router();
 
@@ -16,8 +18,10 @@ adminRouter.get("/metrics", (_req: Request, res: Response) => {
   `);
 });
 
-adminRouter.post("/reset", (_req: Request, res: Response) => {
-  config.api.fileserverHits = 0;
-  res.setHeader("Content-Type", "text/plain");
-  res.status(200).send(`Hits: ${config.api.fileserverHits}`);
+adminRouter.post("/reset", async (_req: Request, res: Response) => {
+  if (env.PLATFORM !== "dev") {
+    return res.status(403).send("Forbidden");
+  }
+  await deleteUsers();
+  res.status(200).send("Users deleted");
 });

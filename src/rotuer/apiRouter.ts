@@ -2,6 +2,7 @@ import express from "express";
 import type { Request, Response } from "express";
 import { z } from "zod";
 import { ERROR } from "../errors/errors.js";
+import { createUser } from "../db/queries/users.js";
 
 export const apiRouter = express.Router();
 
@@ -37,4 +38,17 @@ apiRouter.post("/validate_chirp", (req: Request, res: Response) => {
   return res.status(200).json({
     cleanedBody: result.data.body,
   });
+});
+
+const insertUserSchema = z.object({
+  email: z.email(),
+});
+
+apiRouter.post("/users", async (req: Request, res: Response) => {
+  const result = insertUserSchema.safeParse(req.body);
+  if (!result.success) {
+    return res.status(400).json({ error: result.error.message });
+  }
+  const user = await createUser({ email: result.data.email });
+  res.status(201).json(user);
 });

@@ -5,6 +5,8 @@ import * as z from "zod";
 export const env = createEnv({
   server: {
     DB_URL: z.url(),
+    // NODE_ENV: z.enum(["development", "production"]),
+    PLATFORM: z.enum(["dev", "prod"]),
   },
 
   /**
