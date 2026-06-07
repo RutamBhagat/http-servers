@@ -49,6 +49,24 @@ export const authorizationHeaderValidator = zValidator(
   },
 );
 
+const polkaAPIKeyHeaderSchema = z.object({
+  authorization: z
+    .string()
+    .regex(/^ApiKey \S+$/)
+    .transform((header) => header.slice("ApiKey ".length))
+    .pipe(z.literal(env.POLKA_KEY)),
+});
+
+export const polkaAPIKeyHeaderValidator = zValidator(
+  "header",
+  polkaAPIKeyHeaderSchema,
+  (result) => {
+    if (!result.success) {
+      throw new ERROR.UnauthorizedError("missing authorization header");
+    }
+  },
+);
+
 export function makeRefreshToken(): string {
   return randomBytes(32).toString("hex");
 }

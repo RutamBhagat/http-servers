@@ -8,6 +8,7 @@ export const env = createEnv({
     // NODE_ENV: z.enum(["development", "production"]),
     PLATFORM: z.enum(["dev", "prod"]),
     JWT_SECRET: z.string(),
+    POLKA_KEY: z.string(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

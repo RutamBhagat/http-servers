@@ -24,6 +24,7 @@ import {
   authMiddleware,
   authorizationHeaderValidator,
   makeRefreshToken,
+  polkaAPIKeyHeaderValidator,
   type AuthVariables,
 } from "../middleware/authMiddleware.js";
 import {
@@ -179,6 +180,7 @@ apiRouter.post("/revoke", authorizationHeaderValidator, async (c) => {
 
 apiRouter.post(
   "/polka/webhooks",
+  polkaAPIKeyHeaderValidator,
   zValidator("json", polkaWebhookSchema),
   async (c) => {
     const webhook = c.req.valid("json");
